@@ -1,0 +1,35 @@
+@startuml
+!theme plain
+skinparam componentStyle rectangle
+
+actor "Clients\n(Web/Mobile)" as Client
+
+node "Load Balancer" {
+  component "Active Load Balancer" as ALB
+  component "Passive Load Balancer" as PLB
+
+  ActiveLB .[#gray,dotted]. PassiveLB : Heartbeat / VRRP Sync
+}
+
+node "Backend Cluster"{
+    component "Backend Node A" as NodeA
+    component "Backend Node B" as NodeB
+    component "Backend Node C" as NodeC
+}
+
+
+component "Health Checker\nDaemon" as HC
+
+' Data Flow
+Client ==> ActiveLB : HTTP/TCP Requests
+ActiveLB ==> SrvA : Routes traffic
+ActiveLB ==> SrvB
+ActiveLB ==> SrvC
+
+' Control Flow
+HC --> SrvA : Pings (e.g., /health)
+HC --> SrvB
+HC --> SrvC
+HC --> ActiveLB : Updates Server Registry State
+
+@enduml

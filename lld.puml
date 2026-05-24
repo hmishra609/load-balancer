@@ -1,0 +1,73 @@
+@startuml
+
+enum ServiceStatus{
+ALIVE
+DEAD
+DRAINING
+}
+
+
+class BackendNode {
+ - id: String
+ - ipAddress: String
+ - port: int
+ - status: ServiceStatus
+ - activeConnections: AtomicInteger
+ + getUrl(): String
+ + getStatus(): ServiceStatus
+ + setStatus(status: ServiceStatus): void
+ + getActiveConnections(): AtomicInteger
+
+}
+
+class ServiceRegistry {
+ - nodes: ConcurrentHashMap<String, BackendNode>
+ - healthyNodesCache: CopyOnWriteArrayList<BackendNode>
+ + registerNode(node: BackendNode): void
+ + deregisterNode(nodeId: String): void
+ + getHealthyNodes(): List<BackendNode>
+ + updateNodeStatus(nodeId: String, status: ServiceStatus): void
+}
+
+interface RoutingStrategy <<interface>> {
+ + selectNode(upNodes: List<BackendNode>,clientIp: String): BackendNode
+}
+
+
+class RoundRobinStrategy {
+ - counter: AtomicInteger
+ + selectNode(upNodes: List<BackendNode>,clientIp: String): BackendNode
+}
+
+class LeastConnectionsStrategy {
+ + selectNode(upNodes: List<BackendNode>,clientIp: String): BackendNode
+}
+
+class HealthChecker{
+ - registry: ServiceRegistry
+ - timeOutMs: int
+ + run(): void
+ + pingServer(ip: String, port: int): boolean
+}
+
+class LoadBalancer {
+ - registry: ServiceRegistry
+ - routingStrategy: RoutingStrategy
+ + route(request: Request): BackendNode
+ + addServer(node: BackendNode): void
+ + shutdown(): void
+}
+
+' Relationships
+RoutingStrategy <|.. RoundRobinStrategy
+RoutingStrategy <|.. LeastConnectionsStrategy
+
+BackendNode -> ServiceStatus
+
+ServiceRegistry "1" *-- "many" BackendNode: mangages >
+LoadBalancer "1" *-- "1" ServiceRegistry: uses >
+LoadBalancer "1" *-- "1" RoutingStrategy: uses >
+HealthChecker "1" *-- "1" ServiceRegistry: updates >
+
+
+@enduml
